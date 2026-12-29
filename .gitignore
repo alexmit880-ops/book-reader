@@ -1,0 +1,35 @@
+# Java / Spring Boot
+backend/target/
+backend/build/
+backend/.gradle/
+backend/.mvn/
+*.class
+*.jar
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+shared/node_modules/
+*.tsbuildinfo
+
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/Cargo.lock
+
+# Capacitor
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+
+# Env / secrets
+.env
+*.env.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
