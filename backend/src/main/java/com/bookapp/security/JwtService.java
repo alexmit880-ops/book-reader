@@ -14,7 +14,7 @@ public class JwtService {
     private final SecretKey key;
     private final long expirationMs;
 
-    public JwtService(@Value("${app.jwt.secret:change-me-secret-key-at-least-32-chars!!}") String secret,
+    public JwtService(@Value("${app.jwt.secret:${JWT_SECRET:change-me-secret-key-at-least-32-chars!!}}") String secret,
                       @Value("${app.jwt.expiration-ms:900000}") long expirationMs) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;

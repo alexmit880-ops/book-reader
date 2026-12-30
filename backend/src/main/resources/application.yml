@@ -1,8 +1,9 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/bookapp
-    username: bookapp
-    password: bookapp
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bookapp}
+    username: ${DB_USERNAME:bookapp}
+    # dev default only — set DB_PASSWORD in real environments
+    password: ${DB_PASSWORD:bookapp}
   jpa:
     hibernate:
       ddl-auto: validate

@@ -894,7 +894,7 @@ export default function Reader() {
 
   const openEpub = useCallback(async (buf: ArrayBuffer, key: string) => {
     setTextParas(null); setIsEpub(true); setIsPdf(false); setIsDjvu(false); setIsImageBook(false); setHtmlContent(null); pdfRef.current = null; djvuRef.current = null; revokeImageUrls();
-    setStatus("Загрузка EPUB…");
+    setStatus("Загрузка книги…");
     const viewer = await waitViewer();
     if (!viewer) { setStatus("Область чтения не готова, попробуйте ещё раз."); return; }
     viewer.innerHTML = "";
@@ -1012,7 +1012,7 @@ export default function Reader() {
       else await view.next();
     } catch (e) {
       try { await view.next(); } catch { /* ignore */ }
-      if (!view.book) setStatus(`Не удалось открыть EPUB: ${e instanceof Error ? e.message : String(e)}`);
+      if (!view.book) setStatus(`Не удалось открыть книгу: ${e instanceof Error ? e.message : String(e)}`);
     }
     epubRestoreRef.current = false;
     if (renditionRef.current?.book) setStatus("");
@@ -1045,7 +1045,7 @@ export default function Reader() {
     setTitle(file.name.replace(/\.[^.]+$/, ""));
     setNumPages(0); setIsPdf(false); setIsDjvu(false); setIsImageBook(false); setHtmlContent(null);
     if (!["pdf", "djvu", "djv", "cbz", "cbt"].includes(ext)) pdfKeyRef.current = "";
-    if (["pdf", "epub", "fb2", "txt", "md", "djvu", "djv", "cbz", "cbt", "docx", "pptx", "rtf", "html", "htm", "xhtml", "xml", "mhtml", "mht"].includes(ext)) void registerOpenedFile(file).catch(() => { /* shelf registration is best-effort while reading */ });
+    if (["pdf", "epub", "fb2", "txt", "md", "djvu", "djv", "cbz", "cbt", "docx", "pptx", "rtf", "html", "htm", "xhtml", "xml", "mhtml", "mht", "mobi", "azw", "azw3", "kf8"].includes(ext)) void registerOpenedFile(file).catch(() => { /* shelf registration is best-effort while reading */ });
     if (renditionRef.current) { try { renditionRef.current.remove?.(); } catch { /* ignore */ } renditionRef.current = null; }
     try {
       if (ext === "pdf") {
@@ -1076,7 +1076,8 @@ export default function Reader() {
         const html = ext === "mhtml" || ext === "mht" ? mhtmlToHtml(raw) : raw;
         if (!html.trim()) throw new Error("Не удалось извлечь HTML-содержимое");
         setTextParas(null); setIsEpub(false); setHtmlContent(html); setStatus("");
-      } else if (ext === "epub") {
+      } else if (["epub", "mobi", "azw", "azw3", "kf8"].includes(ext)) {
+        // foliate detects MOBI/KF8 by magic bytes, EPUB by zip — both go through the same view
         await openEpub(await file.arrayBuffer(), pk);
       } else if (ext === "fb2") {
         const text = decodeTextBuffer(await file.arrayBuffer());
@@ -1089,7 +1090,7 @@ export default function Reader() {
         openTextParas(text.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean), pk);
         setIsEpub(false); setStatus("");
       } else {
-        setStatus(`Формат .${ext} пока не поддерживается. Поддерживаются: EPUB, PDF, DJVU, FB2, TXT, MD, CBZ, CBT, DOCX, PPTX, RTF, HTML.`);
+        setStatus(`Формат .${ext} пока не поддерживается. Поддерживаются: EPUB, MOBI, PDF, DJVU, FB2, TXT, MD, CBZ, CBT, DOCX, PPTX, RTF, HTML.`);
       }
     } catch (e) {
       setStatus(`Не удалось открыть файл: ${e instanceof Error ? e.message : String(e)}`);
@@ -2237,7 +2238,7 @@ export default function Reader() {
           <Item label="← На полку" onClick={() => navigate("/")} />
           <label style={{ ...itemStyle, cursor: "pointer" }}>
             📂 Открыть книгу…
-            <input type="file" accept=".epub,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
+            <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
           </label>
           <Item label="В каталог" onClick={() => navigate("/catalog")} />
         </Menu>
@@ -2322,7 +2323,7 @@ export default function Reader() {
             <p>Откройте книгу: меню «Файл → Открыть книгу», кнопка ниже или перетаскивание файла в окно.</p>
             <label style={{ cursor: "pointer", padding: "10px 18px", background: "#1976d2", color: "#fff", borderRadius: 6, display: "inline-block" }}>
               📂 Выбрать файл…
-              <input type="file" accept=".epub,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
+              <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
             </label>
             <p style={{ marginTop: 16 }}>
               <Link to="/catalog" style={{ color: "#1976d2" }}>← В каталог (демо-книги там)</Link>
