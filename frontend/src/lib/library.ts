@@ -545,6 +545,29 @@ export async function registerOpenedFile(file: File): Promise<LibraryEntry | und
         const dcTitle = opfText ? /<dc:title[^>]*>([^<]+)<\/dc:title>/.exec(opfText)?.[1]?.trim() : undefined;
         if (dcTitle) title = dcTitle;
       } catch { /* keep file name */ }
+    } else if (["mobi", "azw", "azw3", "kf8"].includes(ext)) {
+      // MOBI/KF8 metadata+cover via foliate's parser (magic-byte based, like the reader)
+      try {
+        const { makeBook } = (await import("foliate-js/view.js")) as any;
+        const book = await makeBook(file);
+        const metaTitle = book?.metadata?.title;
+        if (metaTitle) title = String(metaTitle);
+        const coverBlob: Blob | null | undefined = await book?.getCover?.();
+        if (coverBlob) {
+          const url = URL.createObjectURL(coverBlob);
+          const img = new Image();
+          await new Promise<void>((resolve) => { img.onload = () => resolve(); img.onerror = () => resolve(); img.src = url; });
+          if (img.naturalWidth > 0) {
+            const thumb = document.createElement("canvas");
+            const scale = 320 / img.naturalWidth;
+            thumb.width = 320;
+            thumb.height = Math.max(1, Math.floor(img.naturalHeight * scale));
+            thumb.getContext("2d")!.drawImage(img, 0, 0, thumb.width, thumb.height);
+            coverDataUrl = thumb.toDataURL("image/jpeg", 0.72);
+          }
+          URL.revokeObjectURL(url);
+        }
+      } catch { /* keep file name */ }
     }
   } catch { /* cover is optional */ }
 

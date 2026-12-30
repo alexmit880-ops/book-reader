@@ -177,9 +177,9 @@ export default function Library() {
   async function onPickFolder(e: React.ChangeEvent<HTMLInputElement>) {
     const all = Array.from(e.target.files ?? []);
     e.target.value = "";
-    const supported = all.filter((f) => /\.(epub|pdf|djvu|djv|fb2|txt|md|cbz|cbt|docx|pptx|rtf|html|htm|xhtml|xml|mhtml|mht)$/i.test(f.name));
+    const supported = all.filter((f) => /\.(epub|mobi|azw|azw3|kf8|pdf|djvu|djv|fb2|txt|md|cbz|cbt|docx|pptx|rtf|html|htm|xhtml|xml|mhtml|mht)$/i.test(f.name));
     if (!supported.length) {
-      setNotice("В выбранной папке не нашлось книг (EPUB, PDF, DJVU, FB2, TXT).");
+      setNotice("В выбранной папке не нашлось книг (EPUB, MOBI, PDF, DJVU, FB2, TXT).");
       return;
     }
     await addFiles(supported, "reading");

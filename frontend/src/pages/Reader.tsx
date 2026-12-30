@@ -905,7 +905,7 @@ export default function Reader() {
       await import("foliate-js/view.js");
       view = document.createElement("foliate-view");
     } catch (e) {
-      setStatus(`EPUB-движок недоступен: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(`Движок книг недоступен: ${e instanceof Error ? e.message : String(e)}`);
       return;
     }
     view.style.cssText = "width:100%;height:calc(100vh - 150px);display:block";
@@ -1077,7 +1077,8 @@ export default function Reader() {
         if (!html.trim()) throw new Error("Не удалось извлечь HTML-содержимое");
         setTextParas(null); setIsEpub(false); setHtmlContent(html); setStatus("");
       } else if (["epub", "mobi", "azw", "azw3", "kf8"].includes(ext)) {
-        // foliate detects MOBI/KF8 by magic bytes, EPUB by zip — both go through the same view
+        // foliate detects books by magic bytes: PK zip -> EPUB/CBZ/FBZ, otherwise
+        // PalmDOC BOOKMOBI magic -> MOBI/Kindle (KF8). PK-zip-wrapped AZW3 is not detected.
         await openEpub(await file.arrayBuffer(), pk);
       } else if (ext === "fb2") {
         const text = decodeTextBuffer(await file.arrayBuffer());

@@ -252,6 +252,8 @@ fn mime_for_file(name: &str) -> &'static str {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
         "epub" => "application/epub+zip",
+        "mobi" => "application/x-mobipocket-ebook",
+        "azw" | "azw3" | "kf8" => "application/vnd.amazon.ebook",
         "pdf" => "application/pdf",
         "djvu" | "djv" => "image/vnd.djvu",
         "cbz" => "application/zip",
