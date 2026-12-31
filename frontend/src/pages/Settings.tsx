@@ -35,6 +35,40 @@ export default function SettingsPage() {
   const [customPlugins, setCustomPlugins] = useState<ReaderPlugin[]>([]);
   const [pluginUrl, setPluginUrl] = useState("");
   const [pluginNotice, setPluginNotice] = useState("");
+  const [updStatus, setUpdStatus] = useState("");
+  const [updBusy, setUpdBusy] = useState(false);
+
+  async function checkUpdates() {
+    setUpdBusy(true);
+    setUpdStatus("Проверяем обновления…");
+    try {
+      const [{ check }, { getVersion }] = await Promise.all([
+        import("@tauri-apps/plugin-updater"),
+        import("@tauri-apps/api/app"),
+      ]);
+      const cur = await getVersion().catch(() => "?");
+      const update = await check({ timeout: 15000 });
+      if (!update) {
+        setUpdStatus(`Установлена последняя версия (${cur}).`);
+        return;
+      }
+      setUpdStatus(`Доступна версия ${update.version}. Устанавливаем…`);
+      let downloaded = 0;
+      let total = 0;
+      await update.downloadAndInstall((ev) => {
+        if (ev.event === "Started") total = ev.data.contentLength ?? 0;
+        else if (ev.event === "Progress") {
+          downloaded += ev.data.chunkLength;
+          if (total) setUpdStatus(`Скачиваем ${update.version}: ${Math.round((downloaded / total) * 100)}%`);
+        }
+      });
+      setUpdStatus(`Версия ${update.version} установлена. Перезапустите приложение, чтобы продолжить.`);
+    } catch (e) {
+      setUpdStatus(`Не удалось проверить обновления (нужна десктоп-версия и интернет): ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setUpdBusy(false);
+    }
+  }
 
   useEffect(() => {
     void loadCustomPlugins().then(setCustomPlugins);
@@ -445,6 +479,15 @@ export default function SettingsPage() {
         </button>
       </div>
       {syncStatus && <p style={{ color: "#555", fontSize: 14 }}>{syncStatus}</p>}
+
+      <h2 style={{ marginTop: 28 }}>Обновления приложения</h2>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "8px 0" }}>
+        <button disabled={updBusy} onClick={() => void checkUpdates()} style={{ padding: "9px 16px", borderRadius: 999, border: "1px solid #ccc", background: "#fff", cursor: updBusy ? "wait" : "pointer" }}>
+          {updBusy ? "Проверяем…" : "Проверить обновления"}
+        </button>
+        <span style={{ fontSize: 14, color: "#555" }}>Новые версии скачиваются с GitHub и проверяются по подписи.</span>
+      </div>
+      {updStatus && <p style={{ color: "#555", fontSize: 14 }}>{updStatus}</p>}
 
       <h2 style={{ marginTop: 28 }}>Данные библиотеки</h2>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", padding: "8px 0" }}>

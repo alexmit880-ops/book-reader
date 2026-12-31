@@ -390,6 +390,7 @@ pub fn run() {
     .manage(OpdsState::default())
     .plugin(tauri_plugin_window_state::Builder::default().build())
     .plugin(tauri_plugin_http::init())
+    .plugin(tauri_plugin_updater::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
       save_book_file,
       read_book_file,

@@ -24,6 +24,9 @@ apps/android/app/build/
 # Env / secrets
 .env
 *.env.local
+*.key
+*.key.pub
+.tauri/
 
 # IDE
 .idea/
