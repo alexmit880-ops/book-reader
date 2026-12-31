@@ -28,6 +28,38 @@ fn books_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+fn signing_key_path() -> Option<PathBuf> {
+    let home = std::env::var("USERPROFILE")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("HOME").ok().filter(|v| !v.is_empty()))?;
+    Some(PathBuf::from(home).join(".tauri").join("book-reader.key"))
+}
+
+/// Updater signing key, so sync backups can carry it to a new machine.
+/// Returns None when no key exists yet (web build / fresh install).
+#[tauri::command]
+fn read_signing_key() -> Option<String> {
+    let path = signing_key_path()?;
+    std::fs::read_to_string(path).ok()
+}
+
+/// Restores the updater signing key from a sync backup.
+#[tauri::command]
+fn write_signing_key(content: String) -> Result<(), String> {
+    // Tauri's signer writes the key file base64-encoded (minisign text
+    // wrapped in base64), so accept both the raw and encoded forms.
+    let trimmed = content.trim();
+    if !trimmed.starts_with("untrusted comment:") && !trimmed.starts_with("dW50cnVzdGVk") {
+        return Err("not a minisign private key".to_string());
+    }
+    let path = signing_key_path().ok_or_else(|| "no home directory".to_string())?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, content).map_err(|e| e.to_string())
+}
+
 fn safe_path(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let clean = sanitize(name);
     if clean.is_empty() || clean == "." || clean == ".." {
@@ -398,7 +430,9 @@ pub fn run() {
       clear_books,
       set_opds_snapshot,
       start_opds_server,
-      stop_opds_server
+      stop_opds_server,
+      read_signing_key,
+      write_signing_key
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

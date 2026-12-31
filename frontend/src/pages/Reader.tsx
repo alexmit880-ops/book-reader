@@ -240,6 +240,8 @@ export default function Reader() {
   const nextPageRef = useRef<() => Promise<void>>(async () => {});
   const prevPageRef = useRef<() => Promise<void>>(async () => {});
   const toggleFsRef = useRef<() => Promise<void>>(async () => {});
+  const isFsRef = useRef(false);
+  isFsRef.current = isFs;
   const wakeRef = useRef<() => void>(() => {});
   const navigateRef = useRef(navigate);
   const epubSnapshotRef = useRef<string | null>(null);
@@ -959,6 +961,11 @@ export default function Reader() {
       });
       doc.addEventListener("keydown", (ev: KeyboardEvent) => {
         const k = ev.key;
+        if (k === "Escape") {
+          // Esc inside a chapter leaves fullscreen (the window handler never sees it)
+          if (isFsRef.current) void toggleFsRef.current();
+          return;
+        }
         if (k === "ArrowRight" || k === "PageDown" || k === " ") {
           ev.preventDefault(); void nextPageRef.current();
         } else if (k === "ArrowLeft" || k === "PageUp") {
@@ -1262,7 +1269,18 @@ export default function Reader() {
   useEffect(() => {
     const onFs = () => { setIsFs(!!document.fullscreenElement); setResizeTick((t) => t + 1); };
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    let unlisten: (() => void) | undefined;
+    (async () => {
+      try {
+        // Tauri window fullscreen (DOM fullscreen is rejected in WebView2)
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const win = getCurrentWindow();
+        const sync = async () => { try { setIsFs(await win.isFullscreen()); } catch { /* ignore */ } };
+        await sync();
+        unlisten = await win.onResized(() => { void sync(); });
+      } catch { /* web build: DOM fullscreen only */ }
+    })();
+    return () => { document.removeEventListener("fullscreenchange", onFs); unlisten?.(); };
   }, []);
 
   useEffect(() => {
@@ -1279,6 +1297,15 @@ export default function Reader() {
   // area size never changes when controls hide — no page jump, no re-render.
 
   const toggleFullscreen = useCallback(async () => {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const win = getCurrentWindow();
+      const target = !(await win.isFullscreen());
+      await win.setFullscreen(target);
+      setIsFs(target);
+      setResizeTick((t) => t + 1);
+      return;
+    } catch { /* fall through to DOM fullscreen (web build) */ }
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await overlayRef.current?.requestFullscreen();
@@ -1486,6 +1513,8 @@ export default function Reader() {
       else if (e.key === "Escape") {
         if (searchOpenRef.current) closeSearch();
         else if (openMenuRef.current) setOpenMenu(null);
+        else if (document.fullscreenElement || isFs) void toggleFullscreen();
+        else if (immersive) setImmersive(false);
         else navigate("/");
       }
       else if (e.key === "+" || e.key === "=") zoomBy(1.25);
@@ -1494,7 +1523,7 @@ export default function Reader() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [nextPage, prevPage, toggleFullscreen, wakeUi, zoomBy]);
+  }, [nextPage, prevPage, toggleFullscreen, wakeUi, zoomBy, immersive, isFs]);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -2308,8 +2337,8 @@ export default function Reader() {
         </span>
       </div>
 
-      {/* Progress bar */}
-      <div style={{ height: 3, background: "rgba(128,128,128,.25)", flexShrink: 0 }}>
+      {/* Progress bar — fades with the UI, progress text lives on the bottom strip */}
+      <div style={{ height: 3, background: "rgba(128,128,128,.25)", flexShrink: 0, opacity: uiShown ? 1 : 0, transition: "opacity .25s ease" }}>
         <div style={{ height: "100%", width: `${percent}%`, background: "#1976d2", transition: "width .2s" }} />
       </div>
 
@@ -2438,7 +2467,7 @@ export default function Reader() {
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 92, zIndex: 70,
+            position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 72, zIndex: 70,
             display: "flex", alignItems: "center", gap: 8, maxWidth: "94vw",
             background: t.panel, color: t.fg, border: "1px solid rgba(128,128,128,.4)",
             borderRadius: 999, padding: "7px 14px", boxShadow: "0 8px 28px rgba(0,0,0,.4)",

@@ -182,6 +182,8 @@ export interface BackupManifest {
   positions: Record<string, string>;
   /** Titles of entries whose book file payload could not be included. */
   missingFiles?: string[];
+  /** Updater signing key (minisign), so auto-update survives a machine move. */
+  signingKey?: string;
 }
 
 export async function createBackupZip(
@@ -208,6 +210,17 @@ export async function createBackupZip(
     if (file) zip.file(`books/${e.filePath}`, file);
     else missing.push(e.title);
   }
+  // Carry the updater signing key in the backup so auto-update keeps
+  // working after restoring on a new machine (stored unencrypted in the
+  // user's own WebDAV/S3 backup, same trust as the books themselves).
+  let signingKey: string | undefined;
+  try {
+    if (isTauri()) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const k = await invoke<string | null>("read_signing_key");
+      if (k) signingKey = k;
+    }
+  } catch { /* key backup is optional */ }
   const manifest: BackupManifest = {
     version: 1,
     exportedAt: Date.now(),
@@ -218,6 +231,7 @@ export async function createBackupZip(
     settings: loadSettings(),
     positions,
     missingFiles: missing,
+    signingKey,
   };
   zip.file("manifest.json", JSON.stringify(manifest));
   const bytes = await zip.generateAsync({ type: "uint8array", compression: "STORE" });
@@ -285,6 +299,12 @@ export async function applyBackupZip(buf: ArrayBuffer, onProgress?: (msg: string
   } catch { /* ignore */ }
   if (manifest.settings && typeof manifest.settings === "object") {
     saveSettings({ ...loadSettings(), ...manifest.settings });
+  }
+  if (manifest.signingKey && invoke) {
+    try {
+      await invoke("write_signing_key", { content: manifest.signingKey });
+      onProgress?.("Ключ подписи обновлений восстановлен.");
+    } catch { /* optional */ }
   }
   return {
     entriesAdded: merged.added,
