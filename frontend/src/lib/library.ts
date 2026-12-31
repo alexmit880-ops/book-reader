@@ -500,12 +500,11 @@ export async function registerOpenedFile(file: File): Promise<LibraryEntry | und
   try {
     if (ext === "pdf") {
       coverDataUrl = await pdfCoverDataUrl(await file.arrayBuffer());
-    } else if (ext === "cbz" || ext === "cbt") {
+    } else if (ext === "cbz" || ext === "cbt" || ext === "cbr" || ext === "cb7") {
       try {
         const buf = await file.arrayBuffer();
-        const entries = ext === "cbz"
-          ? await (await import("./binaryFormats")).zipImageEntries(buf)
-          : (await import("./binaryFormats")).tarImageEntries(buf);
+        const bf = await import("./binaryFormats");
+        const entries = ext === "cbz" ? await bf.zipImageEntries(buf) : ext === "cbt" ? bf.tarImageEntries(buf) : await bf.archiveImageEntries(buf);
         const first = entries[0];
         if (first) {
           const url = URL.createObjectURL(first.data);

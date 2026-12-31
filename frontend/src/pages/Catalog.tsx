@@ -46,7 +46,7 @@ export default function Catalog() {
         >
           📂 Открыть книгу с компьютера…
         </button>
-        <input ref={fileRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPickFile} style={{ display: "none" }} />
+        <input ref={fileRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPickFile} style={{ display: "none" }} />
       </div>
       <p style={{ color: "#555" }}>
         EPUB, PDF, DJVU, FB2, TXT, CBZ, DOCX, PPTX, RTF, HTML — файл открывается локально в читалке, на сервер не отправляется.

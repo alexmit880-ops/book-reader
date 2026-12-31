@@ -61,6 +61,85 @@ export function tarImageEntries(buf: ArrayBuffer): ArchiveEntry[] {
   return entries.sort((a, b) => naturalCompare(a.name, b.name));
 }
 
+let archiveInitDone = false;
+
+/** CBR/CB7 (RAR/7z) via libarchive WASM in a web worker. */
+export async function archiveImageEntries(buf: ArrayBuffer): Promise<ArchiveEntry[]> {
+  const { Archive } = await import("libarchive.js");
+  if (!archiveInitDone) {
+    Archive.init({ workerUrl: `${import.meta.env.BASE_URL}worker-bundle.js` });
+    archiveInitDone = true;
+  }
+  const archive = await Archive.open(new File([buf], "archive.bin"));
+  const obj = await archive.getFilesObject();
+  const entries: ArchiveEntry[] = [];
+  const walk = async (node: Record<string, unknown>, prefix: string): Promise<void> => {
+    for (const [name, val] of Object.entries(node)) {
+      const path = prefix ? `${prefix}/${name}` : name;
+      const candidate = val as { extract?: () => Promise<Blob> };
+      if (candidate && typeof candidate.extract === "function") {
+        if (isImageName(path)) entries.push({ name: path, data: await candidate.extract() });
+      } else if (val && typeof val === "object") {
+        await walk(val as Record<string, unknown>, path);
+      }
+    }
+  };
+  await walk(obj, "");
+  return entries.sort((a, b) => naturalCompare(a.name, b.name));
+}
+
+/** Legacy binary DOC (OLE/CFB + Word piece table) -> paragraph texts. */
+export async function docParagraphs(buf: ArrayBuffer): Promise<string[]> {
+  const CFB = (await import("cfb")).default;
+  const cfb = CFB.read(new Uint8Array(buf), { type: "array" });
+  const find = (suffix: string): Uint8Array | undefined => {
+    const raw = cfb.FileIndex.find((e) => e.name.endsWith(suffix))?.content as any;
+    if (!raw) return undefined;
+    return raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  };
+  const wd = find("WordDocument");
+  if (!wd) throw new Error("WordDocument stream not found in DOC");
+  const u16 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8)) >>> 0;
+  const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+  const flags = u16(wd, 10);
+  const table = find(flags & 0x0200 ? "1Table" : "0Table") ?? find("1Table") ?? find("0Table");
+  if (!table) throw new Error("Table stream not found in DOC");
+  const cslw = u16(wd, 62);
+  const rgStart = 32 + 2 + 28 + 2 + cslw * 4 + 2;
+  const fcClx = u32(wd, rgStart + 33 * 8);
+  const lcbClx = u32(wd, rgStart + 33 * 8 + 4);
+  const clx = table.subarray(fcClx, fcClx + lcbClx);
+  let acp: number[] | null = null;
+  let pcds: number[] | null = null;
+  let pos = 0;
+  while (pos < clx.length) {
+    const t = clx[pos];
+    if (t === 0x01) {
+      pos += 1 + 2 + u16(clx, pos + 1);
+    } else if (t === 0x02) {
+      const lcb = u32(clx, pos + 1);
+      const plc = clx.subarray(pos + 5, pos + 5 + lcb);
+      const n = Math.floor((lcb - 4) / 12);
+      acp = Array.from({ length: n + 1 }, (_, i) => u32(plc, i * 4));
+      pcds = Array.from({ length: n }, (_, i) => u32(plc, (n + 1) * 4 + i * 8 + 2));
+      break;
+    } else break;
+  }
+  if (!acp || !pcds) return [];
+  const dec1251 = new TextDecoder("windows-1251");
+  const dec16 = new TextDecoder("utf-16le");
+  let text = "";
+  for (let i = 0; i < pcds.length; i++) {
+    const chars = acp[i + 1] - acp[i];
+    const fcval = pcds[i];
+    const fc = fcval & 0x3fffffff;
+    text += fcval & 0x40000000
+      ? dec1251.decode(wd.subarray(fc / 2, fc / 2 + chars))
+      : dec16.decode(wd.subarray(fc, fc + chars * 2));
+  }
+  return text.split(/\r|\n|\u000c/).map((s) => s.trim()).filter(Boolean);
+}
+
 function paragraphsFromXml(xmlText: string, paraTag: string, textTag: string): string[] {
   const doc = new DOMParser().parseFromString(xmlText, "text/xml");
   const paras = doc.getElementsByTagName(paraTag);

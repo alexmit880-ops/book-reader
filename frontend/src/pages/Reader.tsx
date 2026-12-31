@@ -8,7 +8,7 @@ import { addBookmark, addHighlight, findBookmark, HIGHLIGHT_COLORS, listHighligh
 import { loadSettings, saveSettings, type Settings } from "../lib/settings";
 import { defineWord, loadCustomPlugins, pluginEnabled, speakText, stopSpeaking, translateText, type WordDefinition } from "../lib/plugins";
 import { djvuPageBaseSize, djvuPageText, loadDjvuDocument, renderDjvuPageToCanvas } from "../lib/djvu";
-import { decodeTextBuffer, docxParagraphs, mhtmlToHtml, pptxSlides, rtfToParagraphs, tarImageEntries, zipImageEntries } from "../lib/binaryFormats";
+import { archiveImageEntries, decodeTextBuffer, docParagraphs, docxParagraphs, mhtmlToHtml, pptxSlides, rtfToParagraphs, tarImageEntries, zipImageEntries } from "../lib/binaryFormats";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -721,7 +721,7 @@ export default function Reader() {
     pdfKeyRef.current = key;
     setIsImageBook(true); setIsPdf(false); setIsDjvu(false); setIsEpub(false); setTextParas(null); setHtmlContent(null);
     setStatus("Загрузка комикса…");
-    const entries = ext === "cbz" ? await zipImageEntries(buf) : tarImageEntries(buf);
+    const entries = ext === "cbz" ? await zipImageEntries(buf) : ext === "cbt" ? tarImageEntries(buf) : await archiveImageEntries(buf);
     if (!entries.length) throw new Error("В архиве не нашлось изображений");
     const loaded: { url: string; w: number; h: number; img: HTMLImageElement }[] = [];
     for (const e of entries) {
@@ -1052,15 +1052,20 @@ export default function Reader() {
     setTitle(file.name.replace(/\.[^.]+$/, ""));
     setNumPages(0); setIsPdf(false); setIsDjvu(false); setIsImageBook(false); setHtmlContent(null);
     if (!["pdf", "djvu", "djv", "cbz", "cbt"].includes(ext)) pdfKeyRef.current = "";
-    if (["pdf", "epub", "fb2", "txt", "md", "djvu", "djv", "cbz", "cbt", "docx", "pptx", "rtf", "html", "htm", "xhtml", "xml", "mhtml", "mht", "mobi", "azw", "azw3", "kf8"].includes(ext)) void registerOpenedFile(file).catch(() => { /* shelf registration is best-effort while reading */ });
+    if (["pdf", "epub", "fb2", "txt", "md", "djvu", "djv", "cbz", "cbt", "docx", "pptx", "rtf", "html", "htm", "xhtml", "xml", "mhtml", "mht", "mobi", "azw", "azw3", "kf8", "cbr", "cb7", "doc"].includes(ext)) void registerOpenedFile(file).catch(() => { /* shelf registration is best-effort while reading */ });
     if (renditionRef.current) { try { renditionRef.current.remove?.(); } catch { /* ignore */ } renditionRef.current = null; }
     try {
       if (ext === "pdf") {
         await openPdf(await file.arrayBuffer(), pk);
       } else if (ext === "djvu" || ext === "djv") {
         await openDjvu(await file.arrayBuffer(), pk);
-      } else if (ext === "cbz" || ext === "cbt") {
+      } else if (ext === "cbz" || ext === "cbt" || ext === "cbr" || ext === "cb7") {
         await openImageArchive(await file.arrayBuffer(), ext, pk);
+      } else if (ext === "doc") {
+        pdfRef.current = null; djvuRef.current = null; revokeImageUrls();
+        const paras = await docParagraphs(await file.arrayBuffer());
+        openTextParas(paras.length ? paras : ["(Документ пуст)"], pk);
+        setIsEpub(false); setStatus("");
       } else if (ext === "docx") {
         pdfRef.current = null; djvuRef.current = null; revokeImageUrls();
         const paras = await docxParagraphs(await file.arrayBuffer());
@@ -1098,7 +1103,7 @@ export default function Reader() {
         openTextParas(text.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean), pk);
         setIsEpub(false); setStatus("");
       } else {
-        setStatus(`Формат .${ext} пока не поддерживается. Поддерживаются: EPUB, MOBI, PDF, DJVU, FB2, TXT, MD, CBZ, CBT, DOCX, PPTX, RTF, HTML.`);
+        setStatus(`Формат .${ext} пока не поддерживается. Поддерживаются: EPUB, MOBI, PDF, DJVU, FB2, TXT, MD, CBZ, CBT, CBR, CB7, DOCX, DOC, PPTX, RTF, HTML.`);
       }
     } catch (e) {
       setStatus(`Не удалось открыть файл: ${e instanceof Error ? e.message : String(e)}`);
@@ -2268,7 +2273,7 @@ export default function Reader() {
           <Item label="← На полку" onClick={() => navigate("/")} />
           <label style={{ ...itemStyle, cursor: "pointer" }}>
             📂 Открыть книгу…
-            <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
+            <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
           </label>
           <Item label="В каталог" onClick={() => navigate("/catalog")} />
         </Menu>
@@ -2353,7 +2358,7 @@ export default function Reader() {
             <p>Откройте книгу: меню «Файл → Открыть книгу», кнопка ниже или перетаскивание файла в окно.</p>
             <label style={{ cursor: "pointer", padding: "10px 18px", background: "#1976d2", color: "#fff", borderRadius: 6, display: "inline-block" }}>
               📂 Выбрать файл…
-              <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
+              <input type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPick} style={{ display: "none" }} />
             </label>
             <p style={{ marginTop: 16 }}>
               <Link to="/catalog" style={{ color: "#1976d2" }}>← В каталог (демо-книги там)</Link>

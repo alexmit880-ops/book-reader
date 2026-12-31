@@ -130,7 +130,7 @@ export function acquisitionLinks(entry: OpdsEntry): OpdsLink[] {
   return entry.links.filter(
     (l) =>
       l.rel.startsWith("http://opds-spec.org/acquisition") ||
-      /epub|pdf|djvu|mobi|kindle|azw|amazon|zip|octet-stream/i.test(l.type)
+      /epub|pdf|djvu|mobi|kindle|azw|amazon|rar|7z|zip|octet-stream/i.test(l.type)
   );
 }
 

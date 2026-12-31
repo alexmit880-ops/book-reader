@@ -177,7 +177,7 @@ export default function Library() {
   async function onPickFolder(e: React.ChangeEvent<HTMLInputElement>) {
     const all = Array.from(e.target.files ?? []);
     e.target.value = "";
-    const supported = all.filter((f) => /\.(epub|mobi|azw|azw3|kf8|pdf|djvu|djv|fb2|txt|md|cbz|cbt|docx|pptx|rtf|html|htm|xhtml|xml|mhtml|mht)$/i.test(f.name));
+    const supported = all.filter((f) => /\.(epub|mobi|azw|azw3|kf8|cbr|cb7|doc|pdf|djvu|djv|fb2|txt|md|cbz|cbt|docx|pptx|rtf|html|htm|xhtml|xml|mhtml|mht)$/i.test(f.name));
     if (!supported.length) {
       setNotice("В выбранной папке не нашлось книг (EPUB, MOBI, PDF, DJVU, FB2, TXT).");
       return;
@@ -440,10 +440,10 @@ export default function Library() {
           {queryNorm ? "Результаты поиска" : view === "favorites" ? "Избранное" : view === "bookmarks" ? "Закладки" : "Мои книги"}
         </h1>
 
-        <input ref={addInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" multiple onChange={onPickAdd} style={{ display: "none" }} />
-        <input ref={folderInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" multiple onChange={onPickFolder} style={{ display: "none" }}
+        <input ref={addInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" multiple onChange={onPickAdd} style={{ display: "none" }} />
+        <input ref={folderInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" multiple onChange={onPickFolder} style={{ display: "none" }}
           {...({ webkitdirectory: "", directory: "" } as any)} />
-        <input ref={openInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPickForOpen} style={{ display: "none" }} />
+        <input ref={openInputRef} type="file" accept=".epub,.mobi,.azw,.azw3,.kf8,.cbr,.cb7,.doc,.pdf,.djvu,.djv,.fb2,.txt,.md,.cbz,.cbt,.docx,.pptx,.rtf,.html,.htm,.xhtml,.xml,.mhtml,.mht" onChange={onPickForOpen} style={{ display: "none" }} />
         {notice && <p style={{ color: "#8a6d00", background: "#fff4cc", padding: "10px 14px", borderRadius: 6, marginTop: 16 }}>{notice}</p>}
 
         {queryNorm ? (

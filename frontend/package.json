@@ -1,6 +1,6 @@
 {
   "name": "bookapp-frontend",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,9 +12,11 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "cfb": "^1.2.2",
     "djvu-rs": "^0.46.0",
     "foliate-js": "^1.0.1",
     "jszip": "^3.10.2",
+    "libarchive.js": "^2.0.2",
     "pdfjs-dist": "^4.2.67",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
