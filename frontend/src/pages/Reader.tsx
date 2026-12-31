@@ -8,7 +8,7 @@ import { addBookmark, addHighlight, findBookmark, HIGHLIGHT_COLORS, listHighligh
 import { loadSettings, saveSettings, type Settings } from "../lib/settings";
 import { defineWord, loadCustomPlugins, pluginEnabled, speakText, stopSpeaking, translateText, type WordDefinition } from "../lib/plugins";
 import { djvuPageBaseSize, djvuPageText, loadDjvuDocument, renderDjvuPageToCanvas } from "../lib/djvu";
-import { archiveImageEntries, decodeTextBuffer, docParagraphs, docxParagraphs, mhtmlToHtml, pptxSlides, rtfToParagraphs, tarImageEntries, zipImageEntries } from "../lib/binaryFormats";
+import { type ArchiveEntry, archiveImageEntries, decodeTextBuffer, docPageImages, docParagraphs, docxParagraphs, mhtmlToHtml, pptxSlides, rtfToParagraphs, tarImageEntries, zipImageEntries } from "../lib/binaryFormats";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -714,14 +714,13 @@ export default function Reader() {
     }
   }, [paging, pdfPage, step, renderImagePage, waitViewer, resizeTick, twoPage]);
 
-  const openImageArchive = useCallback(async (buf: ArrayBuffer, ext: string, key: string) => {
+  const openImageEntries = useCallback(async (entries: ArchiveEntry[], key: string) => {
     pdfRef.current = null;
     djvuRef.current = null;
     revokeImageUrls();
     pdfKeyRef.current = key;
     setIsImageBook(true); setIsPdf(false); setIsDjvu(false); setIsEpub(false); setTextParas(null); setHtmlContent(null);
     setStatus("Загрузка комикса…");
-    const entries = ext === "cbz" ? await zipImageEntries(buf) : ext === "cbt" ? tarImageEntries(buf) : await archiveImageEntries(buf);
     if (!entries.length) throw new Error("В архиве не нашлось изображений");
     const loaded: { url: string; w: number; h: number; img: HTMLImageElement }[] = [];
     for (const e of entries) {
@@ -779,6 +778,11 @@ export default function Reader() {
       }
     }
   }, [paging, twoPage, renderImagePage, waitViewer, gotoMark]);
+
+  const openImageArchive = useCallback(async (buf: ArrayBuffer, ext: string, key: string) => {
+    const entries = ext === "cbz" ? await zipImageEntries(buf) : ext === "cbt" ? tarImageEntries(buf) : await archiveImageEntries(buf);
+    await openImageEntries(entries, key);
+  }, [openImageEntries]);
 
   const openDjvu = useCallback(async (buf: ArrayBuffer, key: string) => {
     pdfRef.current = null;
@@ -1063,9 +1067,17 @@ export default function Reader() {
         await openImageArchive(await file.arrayBuffer(), ext, pk);
       } else if (ext === "doc") {
         pdfRef.current = null; djvuRef.current = null; revokeImageUrls();
-        const paras = await docParagraphs(await file.arrayBuffer());
-        openTextParas(paras.length ? paras : ["(Документ пуст)"], pk);
-        setIsEpub(false); setStatus("");
+        const buf = await file.arrayBuffer();
+        const paras = await docParagraphs(buf);
+        const textLen = paras.reduce((a, p) => a + p.length, 0);
+        // Scanned-image DOCs carry almost no text: show embedded page images instead
+        const images = textLen >= 5000 ? [] : await docPageImages(buf).catch(() => [] as ArchiveEntry[]);
+        if (images.length >= 8 && textLen < images.length * 300) {
+          await openImageEntries(images, pk);
+        } else {
+          openTextParas(paras.length ? paras : ["(Документ пуст)"], pk);
+          setIsEpub(false); setStatus("");
+        }
       } else if (ext === "docx") {
         pdfRef.current = null; djvuRef.current = null; revokeImageUrls();
         const paras = await docxParagraphs(await file.arrayBuffer());
@@ -1108,7 +1120,7 @@ export default function Reader() {
     } catch (e) {
       setStatus(`Не удалось открыть файл: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [openPdf, openEpub, openDjvu]);
+  }, [openPdf, openEpub, openDjvu, openImageEntries]);
 
   useEffect(() => {
     if (passedFile) void openFile(passedFile);

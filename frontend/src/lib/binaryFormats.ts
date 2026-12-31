@@ -137,7 +137,72 @@ export async function docParagraphs(buf: ArrayBuffer): Promise<string[]> {
       ? dec1251.decode(wd.subarray(fc / 2, fc / 2 + chars))
       : dec16.decode(wd.subarray(fc, fc + chars * 2));
   }
-  return text.split(/\r|\n|\u000c/).map((s) => s.trim()).filter(Boolean);
+  return text
+    .replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/g, "")
+    .split(/\r|\n|\u000c/)
+    .map((s) => s.replace(/\t+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** Page-like images embedded in a DOC's Data stream (scanned books). */
+export async function docPageImages(buf: ArrayBuffer): Promise<ArchiveEntry[]> {
+  const CFB = (await import("cfb")).default;
+  const cfb = CFB.read(new Uint8Array(buf), { type: "array" });
+  const raw = cfb.FileIndex.find((e) => e.name.endsWith("Data"))?.content as any;
+  if (!raw) return [];
+  const data: Uint8Array = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const found: { start: number; end: number; ext: string; type: string }[] = [];
+  const findFrom = (sig: number[], from: number): number => {
+    let i = data.indexOf(sig[0], from);
+    while (i >= 0 && i + sig.length <= data.length) {
+      let ok = true;
+      for (let k = 1; k < sig.length; k++) {
+        if (data[i + k] !== sig[k]) { ok = false; break; }
+      }
+      if (ok) return i;
+      i = data.indexOf(sig[0], i + 1);
+    }
+    return -1;
+  };
+  // PNG pages: walk chunks to IEND, keep plausibly page-sized images
+  let pos = 0;
+  while (true) {
+    const i = findFrom([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], pos);
+    if (i < 0) break;
+    let p = i + 8;
+    let w = 0;
+    let end = -1;
+    while (p + 8 <= data.length) {
+      const len = dv.getUint32(p);
+      const typ = String.fromCharCode(data[p + 4], data[p + 5], data[p + 6], data[p + 7]);
+      if (typ === "IHDR" && len >= 8) w = dv.getUint32(p + 8);
+      p += 12 + len;
+      if (typ === "IEND") { end = p; break; }
+      if (len > data.length) break;
+    }
+    if (end > i && w >= 800) found.push({ start: i, end, ext: "png", type: "image/png" });
+    pos = end > i ? end : i + 1;
+  }
+  // JPEG photos: SOI..EOI segments of plausible size
+  pos = 0;
+  while (true) {
+    const i = findFrom([0xff, 0xd8, 0xff], pos);
+    if (i < 0) break;
+    let j = data.indexOf(0xff, i + 2);
+    let end = -1;
+    while (j >= 0 && j + 1 < data.length) {
+      if (data[j + 1] === 0xd9) { end = j + 2; break; }
+      j = data.indexOf(0xff, j + 1);
+    }
+    if (end > i && end - i > 20000) found.push({ start: i, end, ext: "jpg", type: "image/jpeg" });
+    pos = end > i ? end : i + 1;
+  }
+  found.sort((a, b) => a.start - b.start);
+  return found.map((f, idx) => ({
+    name: `p${idx}.${f.ext}`,
+    data: new Blob([data.subarray(f.start, f.end) as BlobPart], { type: f.type }),
+  }));
 }
 
 function paragraphsFromXml(xmlText: string, paraTag: string, textTag: string): string[] {
